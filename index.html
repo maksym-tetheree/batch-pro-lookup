@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Batch Pro / BOL Lookup - Freight Bill Search</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+</head>
+<body>
+    <div id="widget-container">
+        <div class="widget-wrapper">
+            <!-- Professional Header -->
+            <div class="widget-header">
+                <div class="header-content">
+                    <div class="header-icon">
+                        <i class="pi pi-truck"></i>
+                    </div>
+                    <div class="header-text">
+                        <h1>Batch Pro / BOL Lookup</h1>
+                    </div>
+                </div>
+            </div>
+
+            <div class="widget-body">
+                <!-- Main Content Grid -->
+                <div class="content-grid">
+                    <!-- Search Panel -->
+                    <div class="search-panel">
+                        <div class="panel-card">
+                            <div class="panel-header">
+                                <div class="panel-icon">
+                                    <i class="pi pi-search"></i>
+                                </div>
+                                <div class="panel-title">
+                                    <h2>Search Parameters</h2>
+                                    <p>Enter PRO or BOL numbers to search freight records</p>
+                                </div>
+                            </div>
+                            
+                            <div class="panel-body">
+                                <div class="form-group">
+                                    <label for="proNumbers">PRO / BOL Numbers</label>
+                                    <textarea
+                                        id="proNumbers"
+                                        data-testid="input-pro-numbers"
+                                        placeholder="Paste PRO or BOL numbers here (e.g., 12345, ABC67890)&#10;One per line or separated by commas"
+                                        rows="20"
+                                    ></textarea>
+                                    
+                                    <div class="input-helper">
+                                        <div class="helper-text">
+                                            Supports commas, spaces, or new lines
+                                        </div>
+                                        <div id="pro-counter" class="counter">
+                                            0 / 5,000
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="exact-match-option" style="margin-top: 12px; display: flex; align-items: center; gap: 8px;">
+                                        <input type="checkbox" id="exact-match-checkbox" data-testid="checkbox-exact-match" style="width: 16px; height: 16px; cursor: pointer;">
+                                        <label for="exact-match-checkbox" style="font-size: 0.9em; color: #374151; cursor: pointer;">Search for exact matches</label>
+                                    </div>
+                                    
+                                    <div id="lookup-by-container" style="margin-top: 12px; display: none;">
+                                        <label for="lookup-by-select" style="font-size: 0.85em; font-weight: 500; color: #374151; display: block; margin-bottom: 6px;">Search By</label>
+                                        <select id="lookup-by-select" data-testid="select-lookup-by" style="width: 100%; padding: 10px 14px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 0.9em; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-weight: 400; letter-spacing: 0.01em; background: linear-gradient(to bottom, #ffffff, #f9fafb); color: #374151; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,0.05); transition: border-color 0.2s, box-shadow 0.2s; outline: none;">
+                                            <option value="all" selected style="padding: 8px; font-weight: 500;">All</option>
+                                            <option value="fb" style="padding: 8px;">Freight Bill</option>
+                                            <option value="fb_pro" style="padding: 8px;">Freight Bill - PRO</option>
+                                            <option value="fb_bol" style="padding: 8px;">Freight Bill - BOL</option>
+                                            <option value="fb_invoice" style="padding: 8px;">Freight Bill - Invoice</option>
+                                            <option value="fb_airway_bill" style="padding: 8px;">Freight Bill - Airway Bill</option>
+                                            <option value="refund" style="padding: 8px;">Refund</option>
+                                            <option value="refund_pro" style="padding: 8px;">Refund - PRO</option>
+                                            <option value="refund_bol" style="padding: 8px;">Refund - BOL</option>
+                                        </select>
+                                    </div>
+                                    
+                                    <div class="duplicate-buttons" style="margin-top: 12px; display: flex; gap: 8px;">
+                                        <button id="show-duplicates-button" data-testid="button-show-duplicates" class="btn btn-secondary" style="display: none;">
+                                            <i class="pi pi-copy"></i>
+                                            Show Duplicates
+                                        </button>
+                                        <button id="show-list-button" data-testid="button-show-list" class="btn btn-secondary" style="display: none;">
+                                            <i class="pi pi-list"></i>
+                                            Show List
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div id="validation-errors" class="error-container hidden">
+                                    <div class="error-content">
+                                        <i class="pi pi-exclamation-triangle"></i>
+                                        <div>
+                                            <p class="error-title">Validation Errors</p>
+                                            <ul id="error-list"></ul>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div id="app-version" style="padding: 0 24px 8px 8px; font-size: 0.85em; color: #6b7280;">
+                                v
+                            </div>
+                            <div class="panel-footer">
+                                <button id="clear-button" data-testid="button-clear" class="btn btn-secondary">
+                                    <i class="pi pi-times"></i>
+                                    Clear
+                                </button>
+                                <button id="search-button" data-testid="button-search" class="btn btn-primary">
+                                    <i class="pi pi-search"></i>
+                                    <span id="search-button-text">Search Records</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Results Panel -->
+                    <div class="results-panel">
+                        <div class="panel-card">
+                            <div class="panel-header">
+                                <div class="header-left">
+                                    <div class="panel-icon">
+                                        <i class="pi pi-table"></i>
+                                    </div>
+                                    <div class="panel-title">
+                                        <h3>Search Results</h3>
+                                        <div class="results-meta">
+                                            <span id="record-count" data-testid="text-record-count" class="badge">
+                                                0 Records
+                                            </span>
+                                            <span class="meta-text">
+                                                <i class="pi pi-filter"></i>
+                                                Real-time filtering enabled
+                                            </span>
+                                        </div>
+                                        <div class="table-controls-header hidden" id="table-controls-header">
+                                            <div class="table-controls">
+                                                <span>Show</span>
+                                                <select id="items-per-page-header">
+                                                    <option value="25">25</option>
+                                                    <option value="50">50</option>
+                                                    <option value="100">100</option>
+                                                    <option value="all">All</option>
+                                                </select>
+                                                <span>entries</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="header-actions">
+                                    <button id="export-excel-button" data-testid="button-export-excel" class="btn btn-success" disabled>
+                                        <i class="pi pi-file-excel"></i>
+                                        Export Excel
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="panel-body results-body">
+                                <!-- Empty State -->
+                                <div id="empty-state" class="empty-state">
+                                    <div class="empty-icon">
+                                        <i class="pi pi-search"></i>
+                                    </div>
+                                    <h4>Ready to Search</h4>
+                                    <p>Enter PRO or BOL numbers in the search panel and click "Search Records" to begin analyzing your freight bill data</p>
+                                    <div class="features">
+                                        <div class="feature">
+                                            <i class="pi pi-check-circle"></i>
+                                            Up to 5,000 PRO / BOL numbers
+                                        </div>
+                                        <div class="feature">
+                                            <i class="pi pi-check-circle"></i>
+                                            Real-time filtering
+                                        </div>
+                                        <div class="feature">
+                                            <i class="pi pi-check-circle"></i>
+                                            Export ready
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Loading State -->
+                                <div id="loading-state" class="loading-state hidden">
+                                    <div class="spinner-container">
+                                        <div class="spinner"></div>
+                                    </div>
+                                    <h4>Loading Records</h4>
+                                    <p>Processing your PRO / BOL numbers...</p>
+                                    <div class="loading-dots">
+                                        <div class="dot"></div>
+                                        <div class="dot"></div>
+                                        <div class="dot"></div>
+                                    </div>
+                                </div>
+
+                                <!-- Data Table Container -->
+                                <div id="data-table-container" class="hidden">
+                                    <div id="data-table"></div>
+                                </div>
+                                
+                                <!-- Pagination Footer -->
+                                <div id="pagination-footer" class="pagination-footer hidden">
+                                    <div class="table-info" id="pagination-info">
+                                        Showing 0 of 0 entries
+                                    </div>
+                                    <div class="pagination-buttons" id="pagination-buttons">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Claim Details Modal -->
+    <div id="claim-details-modal" class="modal hidden">
+        <div class="modal-overlay"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title">
+                    <i class="pi pi-file-edit"></i>
+                    <h2>Claim Details</h2>
+                </div>
+                <button id="close-modal-button" class="modal-close">
+                    <i class="pi pi-times"></i>
+                </button>
+            </div>
+            <div class="modal-body" id="claim-details-body">
+                <!-- Claim details will be dynamically inserted here -->
+            </div>
+        </div>
+    </div>
+
+    <script src="https://live.zwidgets.com/js-sdk/1.2/ZohoEmbededAppSDK.min.js"></script>
+    <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

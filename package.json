@@ -1,0 +1,21 @@
+{
+  "name": "condata-batch-pro-lookup",
+  "version": "1.4.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json --noEmit && vite build && node scripts/finalize-widget.mjs",
+    "package": "npm run build && powershell -NoProfile -File scripts/package-widget.ps1",
+    "release:minor": "npm version minor --no-git-tag-version",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "primeicons": "^7.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.2",
+    "vite": "^7.1.5"
+  }
+}

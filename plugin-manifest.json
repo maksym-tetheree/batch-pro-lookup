@@ -1,0 +1,44 @@
+{
+  "locale": "en",
+  "service": "CRM",
+  "version": "1.4.0",
+  "storage": false,
+  "whiteListedDomains": [
+    "https://live.zwidgets.com",
+    "https://www.zohoapis.com",
+    "https://crm.zoho.com",
+    "https://prod-zoho-data-backend.azurewebsites.net",
+    "https://fonts.googleapis.com",
+    "https://fonts.gstatic.com"
+  ],
+  "cspDomains": {
+    "connect-src": [
+      "https://live.zwidgets.com",
+      "https://www.zohoapis.com",
+      "https://crm.zoho.com",
+      "https://prod-zoho-data-backend.azurewebsites.net"
+    ],
+    "style-src": [
+      "https://fonts.googleapis.com",
+      "'unsafe-inline'"
+    ],
+    "font-src": [
+      "https://fonts.gstatic.com",
+      "'self'"
+    ],
+    "script-src": [
+      "https://live.zwidgets.com",
+      "'unsafe-inline'"
+    ]
+  },
+  "modules": {
+    "widgets": [
+      {
+        "location": "webtab",
+        "name": "Batch Pro Lookup",
+        "logo": "https://www.zoho.com/crm/images/logo/zoho-crm-logo.svg",
+        "url": "/app/widget.html"
+      }
+    ]
+  }
+}
