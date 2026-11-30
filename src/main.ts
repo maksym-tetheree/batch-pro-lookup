@@ -1,5 +1,6 @@
 import "primeicons/primeicons.css";
 import "./styles.css";
+import "./zoho/boot";
 import "./widget";
 import { readWidgetUserId } from "./zoho/widget-user";
 

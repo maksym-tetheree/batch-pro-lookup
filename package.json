@@ -8,7 +8,8 @@
     "build": "tsc -p tsconfig.json --noEmit && vite build && node scripts/finalize-widget.mjs",
     "package": "npm run build && powershell -NoProfile -File scripts/package-widget.ps1",
     "release:minor": "npm version minor --no-git-tag-version",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --experimental-strip-types --test src/zoho/connection-gate.test.ts"
   },
   "dependencies": {
     "exceljs": "^4.4.0",

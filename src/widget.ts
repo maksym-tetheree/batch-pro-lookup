@@ -117,17 +117,6 @@ class BatchProLookupWidget {
     init() {
         this.setupEventListeners();
         this.initializeUI();
-        if (window.self === window.top || !window.ZOHO || !ZOHO.embeddedApp) return;
-        try {
-            const pending = ZOHO.embeddedApp.init();
-            if (pending && typeof pending.then === "function") {
-                pending.then(() => {
-                    console.log("Zoho SDK initialized successfully");
-                }).catch(() => undefined);
-            }
-        } catch {
-            // The parent frame has not answered yet.
-        }
     }
 
     setupEventListeners() {

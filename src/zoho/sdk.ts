@@ -2,59 +2,97 @@ export const CONNECTION_NAME = "zdbconnection";
 export const ZOHO_API = "https://www.zohoapis.com";
 export const ZDB_BASE = "https://prod-zoho-data-backend.azurewebsites.net";
 
-let ready: Promise<void> | null = null;
-let parentReady = false;
+export const STANDALONE_CONNECTION_MESSAGE =
+  "Open this widget from the Zoho CRM web tab. The connection is not available in a standalone browser tab.";
+export const FRAME_NOT_READY_MESSAGE =
+  "Zoho CRM has not finished loading this widget. Wait a moment and search again.";
 
-export function connectionAvailable(): boolean {
-  return window.self !== window.top && parentReady && typeof ZOHO?.CRM?.CONNECTION?.invoke === "function";
+export function blockedConnectionMessage(inFrame: boolean): string {
+  return inFrame ? FRAME_NOT_READY_MESSAGE : STANDALONE_CONNECTION_MESSAGE;
 }
 
-export function zohoReady(): Promise<void> {
-  if (ready) return ready;
-  ready = new Promise((resolve) => {
-    const start = () => {
-      if (window.self === window.top || typeof ZOHO === "undefined" || !ZOHO.embeddedApp) {
+export function shouldStartZoho(readyState: string): boolean {
+  return readyState !== "loading";
+}
+
+export function createConnectionGate(env: {
+  inFrame: () => boolean;
+  getEmbeddedApp: () => ZohoEmbeddedApp | undefined;
+  getInvoke: () => ((connectionName: string, request: Record<string, unknown>) => Promise<unknown>) | undefined;
+  schedule: (fn: () => void, ms: number) => number;
+  cancel: (id: number) => void;
+}) {
+  let parentReady = false;
+  let ready: Promise<void> | null = null;
+
+  function connectionAvailable(): boolean {
+    return env.inFrame() && parentReady && typeof env.getInvoke() === "function";
+  }
+
+  function zohoReady(): Promise<void> {
+    if (ready) return ready;
+    ready = new Promise((resolve) => {
+      const app = env.getEmbeddedApp();
+      if (!env.inFrame() || !app) {
         resolve();
         return;
       }
       let settled = false;
-      let pageLoaded = false;
-      let initialized = false;
+      let timer = 0;
       const finish = () => {
-        if (settled || !pageLoaded || !initialized) return;
-        settled = true;
-        parentReady = true;
-        resolve();
-      };
-      const timer = window.setTimeout(() => {
         if (settled) return;
         settled = true;
+        parentReady = true;
+        if (timer) env.cancel(timer);
         resolve();
-      }, 8000);
-      ZOHO.embeddedApp.on("PageLoad", () => {
-        pageLoaded = true;
-        window.clearTimeout(timer);
-        finish();
-      });
+      };
+      app.on("PageLoad", finish);
       try {
-        const init = ZOHO.embeddedApp.init();
-        const markInitialized = () => {
-          initialized = true;
-          finish();
-        };
-        if (init && typeof (init as Promise<void>).then === "function") {
-          void (init as Promise<void>).then(markInitialized).catch(() => undefined);
-        } else {
-          markInitialized();
+        const pending = app.init();
+        if (pending && typeof (pending as Promise<void>).then === "function") {
+          void (pending as Promise<void>).catch(() => undefined);
         }
       } catch {
-        // The parent frame has not answered yet. Do not call the connection.
+        // Init can throw before the parent answers. PageLoad still opens the connection.
       }
-    };
-    if (document.readyState === "complete") start();
-    else window.addEventListener("load", start, { once: true });
-  });
-  return ready;
+      timer = env.schedule(() => {
+        if (settled) return;
+        settled = true;
+        ready = null;
+        resolve();
+      }, 8000);
+    });
+    return ready;
+  }
+
+  return { connectionAvailable, zohoReady };
+}
+
+const gate = createConnectionGate({
+  inFrame: () => window.self !== window.top,
+  getEmbeddedApp: () => (typeof ZOHO === "undefined" ? undefined : ZOHO.embeddedApp),
+  getInvoke: () => (typeof ZOHO === "undefined" ? undefined : ZOHO.CRM?.CONNECTION?.invoke),
+  schedule: (fn, ms) => window.setTimeout(fn, ms),
+  cancel: (id) => window.clearTimeout(id),
+});
+
+let bootPromise: Promise<void> | null = null;
+
+export function connectionAvailable(): boolean {
+  return gate.connectionAvailable();
+}
+
+export function zohoReady(): Promise<void> {
+  if (!bootPromise) {
+    bootPromise = new Promise((resolve) => {
+      const begin = () => {
+        void gate.zohoReady().then(resolve);
+      };
+      if (typeof document === "undefined" || shouldStartZoho(document.readyState)) begin();
+      else document.addEventListener("DOMContentLoaded", begin, { once: true });
+    });
+  }
+  return bootPromise;
 }
 
 function parseMaybe(value: unknown): unknown {
@@ -109,7 +147,7 @@ export async function invokeConnection(request: {
 }): Promise<unknown> {
   await zohoReady();
   if (!connectionAvailable() || typeof ZOHO === "undefined") {
-    throw new Error("Open this widget from the Zoho CRM web tab. The connection is not available in a standalone browser tab.");
+    throw new Error(blockedConnectionMessage(window.self !== window.top));
   }
   const payload: Record<string, unknown> = {
     url: request.url,
