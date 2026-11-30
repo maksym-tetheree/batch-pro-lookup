@@ -21,7 +21,8 @@ let accessToken = "";
 let accessExpiresAt = 0;
 
 function corsHeaders(origin) {
-  const allow = origin && allowedOrigins.has(origin) ? origin : "https://maksym-tetheree.github.io";
+  const local = /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin || "");
+  const allow = origin && (allowedOrigins.has(origin) || local) ? origin : "https://maksym-tetheree.github.io";
   return {
     "Access-Control-Allow-Origin": allow,
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -64,6 +65,77 @@ async function zoho(path, options) {
   return { status: response.status, text };
 }
 
+const ZDB_BASE = "https://prod-zoho-data-backend.azurewebsites.net";
+let zdbJwt = "";
+let zdbExpiresAt = 0;
+
+async function readBody(req) {
+  const chunks = [];
+  for await (const chunk of req) chunks.push(chunk);
+  const text = Buffer.concat(chunks).toString("utf8");
+  return text ? JSON.parse(text) : {};
+}
+
+async function zdbAccess() {
+  if (zdbJwt && Date.now() < zdbExpiresAt) return zdbJwt;
+  const token = await accessTokenFromRefresh();
+  const varsRes = await fetch(
+    `https://www.zohoapis.com/crm/v8/settings/variables?api_names=${encodeURIComponent("email,password")}`,
+    { headers: { Authorization: `Zoho-oauthtoken ${token}` } },
+  );
+  const vars = await varsRes.json();
+  const email = vars.variables?.find((item) => item.api_name === "email")?.value;
+  const password = vars.variables?.find((item) => item.api_name === "password")?.value;
+  if (!email || !password) throw new Error("ZDB credentials were not found");
+  const authRes = await fetch(`${ZDB_BASE}/api/auth/token/`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  const auth = await authRes.json();
+  const access = auth.access || auth.token;
+  if (!access) throw new Error("ZDB auth failed");
+  zdbJwt = access;
+  zdbExpiresAt = Date.now() + 4 * 60 * 1000;
+  return zdbJwt;
+}
+
+async function lookupPros(body) {
+  const jwt = await zdbAccess();
+  const pros = Array.isArray(body.pros) ? body.pros.map((item) => String(item)).filter(Boolean).slice(0, 5000) : [];
+  if (!pros.length) throw new Error("Enter at least one PRO number");
+  const payload = {
+    pros,
+    lookup_by: String(body.lookup_by || "all"),
+    method: body.method === "exact" ? "exact" : "fuzzy",
+  };
+  let url = `${ZDB_BASE}/api/legacy/batch_pro_lookup/`;
+  const results = [];
+  for (let page = 0; page < 10 && url; page += 1) {
+    if (url.startsWith("http://")) url = `https://${url.slice("http://".length)}`;
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${jwt}` },
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) throw new Error(`Lookup failed (${response.status})`);
+    const data = await response.json();
+    if (Array.isArray(data.results)) results.push(...data.results);
+    url = data.next || "";
+  }
+  return { results };
+}
+
+async function recordDetails(kind, id) {
+  const jwt = await zdbAccess();
+  const path = kind === "refund" ? "refunds" : "claims";
+  const response = await fetch(`${ZDB_BASE}/api/legacy/${path}/${encodeURIComponent(id)}/`, {
+    headers: { Authorization: `Bearer ${jwt}` },
+  });
+  if (!response.ok) throw new Error(`Record failed (${response.status})`);
+  return response.json();
+}
+
 function send(res, origin, status, payload) {
   res.writeHead(status, { "Content-Type": "application/json", ...corsHeaders(origin) });
   res.end(JSON.stringify(payload));
@@ -82,10 +154,23 @@ const server = createServer(async (req, res) => {
       send(res, origin, 200, { ok: true });
       return;
     }
+    if (req.method === "POST" && url.pathname === "/batch-pro-lookup") {
+      const body = await readBody(req);
+      send(res, origin, 200, await lookupPros(body));
+      return;
+    }
+    const claimMatch = url.pathname.match(/^\/claims\/([^/]+)\/?$/);
+    if (req.method === "GET" && claimMatch) {
+      send(res, origin, 200, await recordDetails("claim", decodeURIComponent(claimMatch[1])));
+      return;
+    }
+    const refundMatch = url.pathname.match(/^\/refunds\/([^/]+)\/?$/);
+    if (req.method === "GET" && refundMatch) {
+      send(res, origin, 200, await recordDetails("refund", decodeURIComponent(refundMatch[1])));
+      return;
+    }
     if (req.method === "POST" && url.pathname === "/coql") {
-      const chunks = [];
-      for await (const chunk of req) chunks.push(chunk);
-      const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+      const body = await readBody(req);
       const selectQuery = String(body.select_query || "");
       if (!/^select\s/i.test(selectQuery) || selectQuery.includes(";")) {
         send(res, origin, 400, { message: "Only a SELECT query is allowed" });
