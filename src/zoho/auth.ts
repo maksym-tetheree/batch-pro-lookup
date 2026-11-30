@@ -1,4 +1,4 @@
-import { invokeConnection, zohoReady, ZOHO_API, ZDB_BASE } from "./sdk";
+import { connectionAvailable, invokeConnection, zohoReady, ZOHO_API, ZDB_BASE } from "./sdk";
 
 interface JwtCache {
   token: string;
@@ -44,6 +44,9 @@ async function getZohoVariables(apiNames: string[]): Promise<Record<string, stri
   if (variableFlight) return variableFlight;
   variableFlight = (async () => {
     await zohoReady();
+    if (!connectionAvailable()) {
+      throw new Error("Open this widget from the Zoho CRM web tab. The connection is not available in a standalone browser tab.");
+    }
     const values = await Promise.all(apiNames.map((apiName) => readOrgVariable(apiName)));
     const data: Record<string, string> = {};
     apiNames.forEach((apiName, index) => {

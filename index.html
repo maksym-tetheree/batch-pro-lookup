@@ -9,7 +9,23 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    
+    <script>
+      (function () {
+        if (window.parent === window) return;
+        var params = new URLSearchParams(window.location.search);
+        if (params.get("serviceOrigin")) return;
+        var origin = "https://crm.zoho.com";
+        try {
+          var referrer = document.referrer ? new URL(document.referrer) : null;
+          var host = referrer ? referrer.hostname : "";
+          var allowed = host === "crm.zoho.com" || host === "crm.zoho.eu" || host === "crm.zoho.in" || host === "crm.zoho.jp" || host === "crm.zoho.ca" || host === "crm.zoho.sa" || host.endsWith(".zoho.com.au");
+          if (allowed && referrer) origin = referrer.origin;
+        } catch (error) {}
+        params.set("serviceOrigin", origin);
+        window.location.replace(window.location.pathname + "?" + params.toString() + window.location.hash);
+      })();
+    </script>
+    <script src="https://live.zwidgets.com/js-sdk/1.2/ZohoEmbededAppSDK.min.js"></script>
 </head>
 <body>
     <div id="widget-container">
@@ -243,7 +259,6 @@
         </div>
     </div>
 
-    <script src="https://live.zwidgets.com/js-sdk/1.2/ZohoEmbededAppSDK.min.js"></script>
     <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

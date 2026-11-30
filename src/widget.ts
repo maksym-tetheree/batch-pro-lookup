@@ -117,15 +117,16 @@ class BatchProLookupWidget {
     init() {
         this.setupEventListeners();
         this.initializeUI();
-        if (window.ZOHO && ZOHO.embeddedApp) {
-            const init = ZOHO.embeddedApp.init();
-            if (init && typeof init.then === "function") {
-                init.then(() => {
+        if (window.self === window.top || !window.ZOHO || !ZOHO.embeddedApp) return;
+        try {
+            const pending = ZOHO.embeddedApp.init();
+            if (pending && typeof pending.then === "function") {
+                pending.then(() => {
                     console.log("Zoho SDK initialized successfully");
-                }).catch(error => {
-                    console.error("Failed to initialize Zoho SDK:", error);
-                });
+                }).catch(() => undefined);
             }
+        } catch {
+            // The parent frame has not answered yet.
         }
     }
 
