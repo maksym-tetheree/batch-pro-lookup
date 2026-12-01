@@ -1,6 +1,10 @@
 // @ts-nocheck
 import { getZdbToken } from "./zoho/auth";
-import { invokeConnection, ZDB_BASE } from "./zoho/sdk";
+import { connectionAvailable, invokeConnection, zohoReady, ZDB_BASE } from "./zoho/sdk";
+
+function directLookupToken() {
+    return String(import.meta.env.VITE_ZDB_TOKEN || "");
+}
 
 class BatchProLookupWidget {
     constructor() {
@@ -507,6 +511,31 @@ class BatchProLookupWidget {
         return transformed;
     }
 
+    async searchDirect(parameters) {
+        const token = directLookupToken();
+        if (!token) {
+            throw new Error("Open this widget from the Zoho CRM web tab. The connection is not available in a standalone browser tab.");
+        }
+        let url = this.API_ENDPOINT;
+        const rows = [];
+        for (let page = 0; page < 10 && url; page += 1) {
+            if (url.startsWith("http://")) url = `https://${url.slice("http://".length)}`;
+            const response = await fetch(url, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${token}`
+                },
+                body: JSON.stringify(parameters)
+            });
+            if (!response.ok) throw new Error(`Lookup failed (${response.status})`);
+            const body = await response.json();
+            if (Array.isArray(body.results)) rows.push(...body.results);
+            url = body.next || "";
+        }
+        return rows.map(record => this.transformApiRecord(record));
+    }
+
     async searchProNumbers(pros) {
         const exactMatchCheckbox = document.getElementById('exact-match-checkbox');
         const isExactMatch = exactMatchCheckbox ? exactMatchCheckbox.checked : false;
@@ -517,6 +546,9 @@ class BatchProLookupWidget {
             lookup_by: lookupByValue,
             method: isExactMatch ? "exact" : "fuzzy"
         };
+
+        await zohoReady();
+        if (!connectionAvailable()) return this.searchDirect(parameters);
 
         const token = await getZdbToken();
         console.log('Sending pros to API:', pros);
@@ -1060,6 +1092,19 @@ class BatchProLookupWidget {
     }
 
     async fetchRecordDetails(entryNumber, isRefund = false) {
+        await zohoReady();
+        if (!connectionAvailable()) {
+            const token = directLookupToken();
+            if (!token) {
+                throw new Error("Open this widget from the Zoho CRM web tab. The connection is not available in a standalone browser tab.");
+            }
+            const path = isRefund ? "refunds" : "claims";
+            const response = await fetch(`${ZDB_BASE}/api/legacy/${path}/${encodeURIComponent(entryNumber)}/`, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            if (!response.ok) throw new Error(`Record failed (${response.status})`);
+            return this.unwrapRecord(await response.json());
+        }
         const token = await getZdbToken();
         const endpoint = isRefund
             ? `${ZDB_BASE}/api/legacy/refunds/${encodeURIComponent(entryNumber)}/`

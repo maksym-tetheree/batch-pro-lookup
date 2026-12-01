@@ -3,6 +3,8 @@ name: Publish widget
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: "*/20 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -25,7 +27,15 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Generate access token
+        run: node server/mint-zdb-token.mjs
+        env:
+          ZOHO_CLIENT_ID: ${{ secrets.ZOHO_CLIENT_ID }}
+          ZOHO_CLIENT_SECRET: ${{ secrets.ZOHO_CLIENT_SECRET }}
+          ZOHO_REFRESH_TOKEN: ${{ secrets.ZOHO_REFRESH_TOKEN }}
       - run: npm run build
+        env:
+          VITE_ZDB_TOKEN: ${{ env.VITE_ZDB_TOKEN }}
       - name: Assemble hosted files
         run: |
           mkdir -p site/app/assets
