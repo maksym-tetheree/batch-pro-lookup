@@ -76,6 +76,15 @@ test("PageLoad opens the connection even when init never resolves", async () => 
   assert.equal(session.gate.connectionAvailable(), true);
 });
 
+test("a resolved init opens the connection", async () => {
+  const session = harness({
+    inFrame: true,
+    init: () => Promise.resolve(),
+  });
+  await session.gate.zohoReady();
+  assert.equal(session.gate.connectionAvailable(), true);
+});
+
 test("an init error does not block PageLoad", async () => {
   const session = harness({
     inFrame: true,

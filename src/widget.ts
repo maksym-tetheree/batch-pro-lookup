@@ -1,10 +1,6 @@
 // @ts-nocheck
 import { getZdbToken } from "./zoho/auth";
-import { connectionAvailable, invokeConnection, zohoReady, ZDB_BASE } from "./zoho/sdk";
-
-function lookupProxy() {
-    return String(import.meta.env.VITE_LOOKUP_PROXY || "").replace(/\/$/, "");
-}
+import { invokeConnection, ZDB_BASE } from "./zoho/sdk";
 
 class BatchProLookupWidget {
     constructor() {
@@ -511,26 +507,7 @@ class BatchProLookupWidget {
         return transformed;
     }
 
-    async searchViaProxy(parameters) {
-        const base = lookupProxy();
-        if (!base) {
-            throw new Error("Open this widget from the Zoho CRM web tab. The connection is not available in a standalone browser tab.");
-        }
-        const response = await fetch(`${base}/batch-pro-lookup`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(parameters)
-        });
-        if (!response.ok) {
-            const text = await response.text();
-            throw new Error(text.slice(0, 180) || "Lookup failed");
-        }
-        const body = await response.json();
-        return (body.results || []).map(record => this.transformApiRecord(record));
-    }
-
     async searchProNumbers(pros) {
-        await zohoReady();
         const exactMatchCheckbox = document.getElementById('exact-match-checkbox');
         const isExactMatch = exactMatchCheckbox ? exactMatchCheckbox.checked : false;
         const lookupBySelect = document.getElementById('lookup-by-select');
@@ -540,7 +517,6 @@ class BatchProLookupWidget {
             lookup_by: lookupByValue,
             method: isExactMatch ? "exact" : "fuzzy"
         };
-        if (!connectionAvailable()) return this.searchViaProxy(parameters);
 
         const token = await getZdbToken();
         console.log('Sending pros to API:', pros);
@@ -1084,17 +1060,6 @@ class BatchProLookupWidget {
     }
 
     async fetchRecordDetails(entryNumber, isRefund = false) {
-        await zohoReady();
-        if (!connectionAvailable()) {
-            const base = lookupProxy();
-            if (!base) {
-                throw new Error("Open this widget from the Zoho CRM web tab. The connection is not available in a standalone browser tab.");
-            }
-            const path = isRefund ? "refunds" : "claims";
-            const response = await fetch(`${base}/${path}/${encodeURIComponent(entryNumber)}`);
-            if (!response.ok) throw new Error(`Record failed (${response.status})`);
-            return this.unwrapRecord(await response.json());
-        }
         const token = await getZdbToken();
         const endpoint = isRefund
             ? `${ZDB_BASE}/api/legacy/refunds/${encodeURIComponent(entryNumber)}/`

@@ -9,7 +9,6 @@ let jwtCache: JwtCache | null = null;
 let tokenFlight: Promise<string> | null = null;
 let variableCache: { data: Record<string, string>; expiresAt: number } | null = null;
 let variableFlight: Promise<Record<string, string>> | null = null;
-let useConnection = false;
 
 function variableContent(raw: unknown): string {
   if (!raw || typeof raw !== "object") return "";
@@ -73,28 +72,8 @@ async function getZohoVariables(apiNames: string[]): Promise<Record<string, stri
 }
 
 async function zdbSend(path: string, request: { method: "GET" | "POST"; body?: Record<string, string> }): Promise<unknown> {
-  const url = `${ZDB_BASE}${path}`;
-  if (!useConnection) {
-    try {
-      const response = await fetch(url, {
-        method: request.method,
-        headers: { "Content-Type": "application/json" },
-        body: request.body ? JSON.stringify(request.body) : undefined,
-        signal: AbortSignal.timeout(25_000),
-      });
-      if (!response.ok) {
-        const text = await response.text().catch(() => "");
-        throw new Error(`ZDB ${path} failed (${response.status}): ${text.slice(0, 180)}`);
-      }
-      return response.json() as Promise<unknown>;
-    } catch (error) {
-      if (error instanceof Error && /failed \(\d+\)/.test(error.message)) throw error;
-      if (error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError")) throw error;
-      useConnection = true;
-    }
-  }
   return invokeConnection({
-    url,
+    url: `${ZDB_BASE}${path}`,
     method: request.method,
     parameters: request.body,
   });

@@ -50,7 +50,7 @@ export function createConnectionGate(env: {
       try {
         const pending = app.init();
         if (pending && typeof (pending as Promise<void>).then === "function") {
-          void (pending as Promise<void>).catch(() => undefined);
+          void (pending as Promise<void>).then(finish).catch(() => undefined);
         }
       } catch {
         // Init can throw before the parent answers. PageLoad still opens the connection.

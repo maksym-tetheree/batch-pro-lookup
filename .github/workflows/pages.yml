@@ -26,8 +26,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-        env:
-          VITE_LOOKUP_PROXY: https://bidder-recently-unable-minds.trycloudflare.com
       - name: Assemble hosted files
         run: |
           mkdir -p site/app/assets
